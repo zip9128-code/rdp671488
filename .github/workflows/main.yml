@@ -1,0 +1,42 @@
+name: RDP-Tailscale-Admin-123
+
+on: 
+  workflow_dispatch:
+
+jobs:
+  connect-vps:
+    runs-on: windows-latest
+
+    steps:
+    - name: Enable Remote Desktop
+      run: |
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+    - name: Force Set Admin Password to 123
+      run: |
+        Write-Host "Сбрасываем пароль встроенного админа на 123..."
+        # Активируем встроенного администратора и силой ставим ему пароль 123
+        net user Administrator 123 /active:yes
+
+    - name: Download and Install Tailscale
+      shell: cmd
+      run: |
+        echo Скачиваем Tailscale...
+        powershell -Command "Invoke-WebRequest -Uri 'https://pkgs.tailscale.com/stable/tailscale-setup-1.66.4.exe' -OutFile 'tailscale-setup.exe'"
+        echo Устанавливаем в тихом режиме...
+        start /wait tailscale-setup.exe /QN
+        ping -n 5 127.0.0.1 > nul
+
+    - name: Connect to Tailscale Network
+      shell: cmd
+      run: |
+        echo Подключаемся к твоей сети по ключу...
+        "C:\Program Files\Tailscale\tailscale.exe" up --authkey tskey-auth-kzyWo1ovnk11CNTRL-c5GLJcsU6pYXEe5u3jWLpYF3YArJUAEF --accept-routes
+
+    - name: Keep Alive (6 Hours)
+      run: |
+        $TargetTime = (Get-Date).AddHours(6)
+        while ((Get-Date) -lt $TargetTime) {
+            Start-Sleep -Seconds 60
+        }
